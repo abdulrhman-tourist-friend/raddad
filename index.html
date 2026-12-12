@@ -312,6 +312,9 @@ body.in-conv{background:var(--bg)}
     </div>
     <div class="statusline" id="owner-status"></div>
 
+    <div class="sec-title"><h2>مستنيين ردك</h2><span class="count" id="wait-count"></span></div>
+    <div class="card" id="wait-list"></div>
+
     <div class="sec-title"><h2>رسائل محتاجة تدخلك</h2><span class="count" id="esc-count"></span></div>
     <div class="card" id="esc-list"></div>
 
@@ -540,15 +543,16 @@ body.in-conv{background:var(--bg)}
           <div class="field"><label>حالة المحل</label>
             <select id="f-paused"><option value="0">شغال</option><option value="1">موقوف مؤقتاً</option></select>
           </div>
-          <div class="field"><label>رد برة المواعيد (مش متاح)</label>
-            <select id="f-away"><option value="1">شغال</option><option value="0">مقفول</option></select>
+          <div class="field"><label>نبّهني لو الزبون مستني أكتر من</label>
+            <select id="f-wait">
+              <option value="0.25">ربع ساعة</option>
+              <option value="1">ساعة</option>
+              <option value="2">ساعتين</option>
+              <option value="4">4 ساعات</option>
+              <option value="8">8 ساعات</option>
+            </select>
           </div>
-          <div class="row2">
-            <div class="field"><label>تفتح الساعة (0-24)</label><input id="f-open" type="number" inputmode="numeric" min="0" max="24" placeholder="10"></div>
-            <div class="field"><label>تقفل الساعة (0-24)</label><input id="f-close" type="number" inputmode="numeric" min="0" max="24" placeholder="24"></div>
-          </div>
-          <div class="field"><label>نص الرد التلقائي</label><textarea id="f-awaytext" rows="3" placeholder="أهلاً بيك، أنا عبد الرحمن. مش متاح دلوقتي وهرد عليك أول ما أفتح إن شاء الله."></textarea></div>
-          <p class="note" id="f-away-hint" style="margin:0 0 12px"></p>
+          <p class="note" id="f-wait-hint" style="margin:0 0 12px"></p>
           <button class="btn" type="submit">حفظ البيانات</button>
         </form>
       </div>
@@ -1140,7 +1144,7 @@ body.in-conv{background:var(--bg)}
   }
 
   function newConversation(name) {
-    return { id: uid('c'), name: name || 'زبون جديد', phone: '', mode: 'bot', messages: [], escalations: [], orders: [], engine: E.newState(), tags: [], note: '', awayAt: null };
+    return { id: uid('c'), name: name || 'زبون جديد', phone: '', mode: 'bot', messages: [], escalations: [], orders: [], engine: E.newState(), tags: [], note: '' };
   }
 
   function shopCtx(store) {
@@ -1178,36 +1182,45 @@ body.in-conv{background:var(--bg)}
     ];
   }
 
-  function awayText(s) {
-    var a = s.away || {};
-    if (a.text) return a.text;
-    return 'أهلاً بيك 🌙 أنا عبد الرحمن، مش متاح دلوقتي وهرد عليك أول ما أفتح إن شاء الله. — ' + s.name;
-  }
-
-  function awayNow(s) {
-    var a = s.away || {};
-    if (!a.enabled) return false;
-    var d = new Date(), h = d.getHours() + d.getMinutes() / 60;
-    var o = Number(a.open), c = Number(a.close);
-    if (isNaN(o) || isNaN(c) || o === c) return false;
-    return o < c ? !(h >= o && h < c) : !(h >= o || h < c);
-  }
-
   function ensureConv(c) {
     if (!c.tags) c.tags = [];
     if (c.note == null) c.note = '';
     if (!c.orders) c.orders = [];
-    if (c.awayAt === undefined) c.awayAt = null;
+    (c.messages || []).forEach(function (m) { if (!m.at) m.at = Date.now(); });
   }
 
   function ensureStore(s) {
     if (!s.quickReplies) s.quickReplies = seedReplies(s);
-    if (!s.away) s.away = { enabled: true, open: 10, close: 24, text: '' };
-    if (s.away.text == null) s.away.text = '';
+    if (s.waitHours == null) s.waitHours = 2;
     if (!s.orders) s.orders = [];
     if (!s.products) s.products = [];
     if (!s.conversations) s.conversations = [];
     s.conversations.forEach(ensureConv);
+  }
+
+  /* الزبون اللي بعت آخر رسالة ولسه مستني */
+  function lastMsg(c) {
+    return c.messages && c.messages.length ? c.messages[c.messages.length - 1] : null;
+  }
+  function waitingMs(c) {
+    var m = lastMsg(c);
+    if (!m || m.from !== 'customer' || !m.at) return 0;
+    return Math.max(0, Date.now() - m.at);
+  }
+  function waitLimit(s) { return (Number(s.waitHours) || 2) * 3600 * 1000; }
+  function fmtWait(ms) {
+    var mins = Math.floor(ms / 60000);
+    if (mins < 1) return 'لسه دلوقتي';
+    if (mins < 60) return (mins === 1 ? 'دقيقة' : mins === 2 ? 'دقيقتين' : mins + ' دقيقة');
+    var hh = Math.floor(mins / 60), rr = mins % 60;
+    var hs = hh === 1 ? 'ساعة' : hh === 2 ? 'ساعتين' : (hh <= 10 ? hh + ' ساعات' : hh + ' ساعة');
+    return hs + (rr ? ' و' + rr + ' دقيقة' : '');
+  }
+  function waitingList(s) {
+    return s.conversations.map(function (c) {
+      var ms = waitingMs(c);
+      return ms > 0 ? { c: c, ms: ms } : null;
+    }).filter(Boolean).sort(function (a, b) { return b.ms - a.ms; });
   }
 
   function lastOrder(c) {
@@ -1287,7 +1300,7 @@ body.in-conv{background:var(--bg)}
 
   /* ====== الشات ====== */
   function pushMsg(conv, from, text, auto) {
-    conv.messages.push({ id: uid('m'), from: from, text: text, ts: nowTime(), auto: !!auto });
+    conv.messages.push({ id: uid('m'), from: from, text: text, ts: nowTime(), at: Date.now(), auto: !!auto });
   }
 
   function botRespond(conv, text) {
@@ -1384,15 +1397,24 @@ body.in-conv{background:var(--bg)}
     el('stat-msgs').textContent = msgs;
     el('stat-conv').textContent = s.conversations.length;
     el('esc-count').textContent = openEsc ? openEsc + ' محتاجة ردك' : 'مفيش';
-    var awayOn = awayNow(s);
-    var awayCount = s.conversations.filter(function (c) { return c.awayAt; }).length;
+    var wl = waitingList(s), wOver = wl.filter(function (x) { return x.ms >= waitLimit(s); });
     var line = s.paused
-      ? 'المحل موقوف مؤقتاً، البرنامج مش بيرد على الزباين دلوقتي.'
-      : (awayOn
-        ? 'المحل مقفول دلوقتي (' + s.hours + ')، أي رسالة جديدة بتاخد رد «مش متاح» وتستناك تفتح.'
-        : (s.whatsapp ? 'أوردرات المحل بتوصل على واتساب ' + s.whatsapp : 'مفيش رقم واتساب متسجل للمحل'));
-    if (awayCount) line += ' فيه ' + awayCount + ' محادثة ردّ عليها رد «مش متاح» ومحتاجة متابعتك.';
+      ? 'المحل موقوف مؤقتاً، والزباين اللي بيسألوا مستنيين ردك.'
+      : (s.whatsapp ? 'أوردرات المحل بتوصل على واتساب ' + s.whatsapp : 'مفيش رقم واتساب متسجل للمحل');
+    if (wOver.length) line += ' فيه ' + wOver.length + ' زبون مستني ردك أكتر من ' + fmtWait(waitLimit(s)) + '.';
+    else if (wl.length) line += ' فيه ' + wl.length + ' زبون مستني ردك دلوقتي.';
     el('owner-status').textContent = line;
+
+    el('wait-count').textContent = wl.length ? wl.length + ' مستني' : 'مفيش';
+    el('wait-list').innerHTML = wl.length ? wl.map(function (x) {
+      var over = x.ms >= waitLimit(s);
+      var lastM = lastMsg(x.c);
+      return '<div class="conv" data-act="open-conv" data-id="' + x.c.id + '">' +
+        '<div class="avatar">' + esc((x.c.name || 'ز').trim().charAt(0)) + '</div>' +
+        '<div class="info"><b>' + esc(x.c.name) + '</b><span>' + esc(lastM ? lastM.text : '') + '</span></div>' +
+        '<span class="badge' + (over ? '' : ' ok') + '">' + (over ? 'مستني من ' + fmtWait(x.ms) : 'مستني ' + fmtWait(x.ms)) + '</span>' +
+        '</div>';
+    }).join('') : '<div class="empty">مفيش زبون مستني ردك دلوقتي</div>';
 
     var escs = [];
     s.conversations.forEach(function (c) {
@@ -1472,7 +1494,8 @@ body.in-conv{background:var(--bg)}
         ? '<div class="tagrow" style="margin-top:5px">' + c.tags.slice(0, 3).map(function (t) {
             return '<span class="tag mini on">' + esc(t) + '</span>';
           }).join('') + '</div>' : '';
-      var awayChip = c.awayAt ? '<span class="badge">رد «مش متاح»</span>' : '';
+      var wms = waitingMs(c);
+      var awayChip = (wms && wms >= waitLimit(s)) ? '<span class="badge">مستني من ' + fmtWait(wms) + '</span>' : '';
       return '<div class="conv" data-act="open-conv" data-id="' + c.id + '">' +
         '<div class="avatar">' + esc((c.name || 'ز').trim().charAt(0)) + '</div>' +
         '<div class="info"><b>' + esc(c.name) + stChip + '</b><span>' + esc(last ? (last.from === 'customer' ? last.text : (last.from === 'owner' ? 'انت: ' : 'الرد: ') + last.text) : 'محادثة جديدة') + '</span>' + tagChips + '</div>' +
@@ -1490,7 +1513,6 @@ body.in-conv{background:var(--bg)}
     var c = activeConv();
     pushMsg(c, 'owner', text);
     c.mode = 'human';
-    c.awayAt = null;
     c.escalations.forEach(function (e) { if (e.status === 'open') e.status = 'closed'; });
     renderAll();
   }
@@ -1498,7 +1520,9 @@ body.in-conv{background:var(--bg)}
   function renderConvView() {
     var s = store(), c = activeConv();
     el('cv-name').textContent = c.name || 'زبون';
-    el('cv-sub').textContent = c.phone ? c.phone : 'محادثة جديدة';
+    var wms = waitingMs(c);
+    el('cv-sub').innerHTML = (c.phone ? esc(c.phone) : 'محادثة جديدة') +
+      (wms ? ' • <b style="color:' + (wms >= waitLimit(s) ? 'var(--warn)' : 'var(--muted)') + '">مستني من ' + fmtWait(wms) + '</b>' : '');
     el('cv-avatar').textContent = (c.name || 'ز').trim().charAt(0);
     var o = lastOrder(c), st = o ? (o.status || 'new') : null;
     var pill = el('cv-pill');
@@ -1516,7 +1540,7 @@ body.in-conv{background:var(--bg)}
     el('btn-note').innerHTML = 'ملاحظة داخلية' + (c.note ? '<span>' + esc(c.note) + '</span>' : '');
     el('cv-msgs').innerHTML = c.messages.length ? c.messages.map(function (m) {
       var cls = m.from === 'customer' ? 'cust' : (m.from === 'owner' ? 'owner' : 'bot');
-      var who = m.from === 'owner' ? '<span class="who">انت</span>' : (m.auto ? '<span class="who">رد «مش متاح»</span>' : '');
+      var who = m.from === 'owner' ? '<span class="who">انت</span>' : '';
       return '<div class="msg ' + cls + '">' + who + esc(m.text) + '<span class="t">' + esc(m.ts) + '</span></div>';
     }).join('') : '<div class="empty">مفيش رسائل في المحادثة دي لسه</div>';
     var box = el('cv-msgs');
@@ -1605,13 +1629,7 @@ body.in-conv{background:var(--bg)}
     setTimeout(function () {
       var tt = box.querySelector('.typing');
       if (tt) tt.remove();
-      var s0 = store();
-      if (!s0.paused && awayNow(s0)) {
-        pushMsg(c, 'bot', awayText(s0), true);
-        c.awayAt = nowTime();
-      } else {
-        botRespond(c, text);
-      }
+      botRespond(c, text);
       busy = false;
       renderChat(); renderOwner(); renderConvs(); renderStores(); renderConvView(); save();
     }, 620);
@@ -1819,12 +1837,8 @@ body.in-conv{background:var(--bg)}
       s3.tone = el('f-tone').value;
       s3.whatsapp = el('f-wa').value.trim();
       s3.paused = el('f-paused').value === '1';
-      s3.away = s3.away || { enabled: true, open: 10, close: 24, text: '' };
-      s3.away.enabled = el('f-away').value === '1';
-      var aOp = Number(el('f-open').value), aCl = Number(el('f-close').value);
-      s3.away.open = isNaN(aOp) ? 10 : Math.max(0, Math.min(24, aOp));
-      s3.away.close = isNaN(aCl) ? 24 : Math.max(0, Math.min(24, aCl));
-      s3.away.text = el('f-awaytext').value.trim();
+      var wv = Number(el('f-wait').value);
+      s3.waitHours = isNaN(wv) ? 2 : wv;
       el('sheet-profile').classList.remove('on');
       renderAll();
       toast('بيانات المحل اتحفظت');
@@ -1983,14 +1997,8 @@ body.in-conv{background:var(--bg)}
     el('f-tone').value = s.tone;
     el('f-wa').value = s.whatsapp || '';
     el('f-paused').value = s.paused ? '1' : '0';
-    var aw = s.away || {};
-    el('f-away').value = aw.enabled ? '1' : '0';
-    el('f-open').value = aw.open;
-    el('f-close').value = aw.close;
-    el('f-awaytext').value = aw.text || '';
-    el('f-away-hint').textContent = awayNow(s)
-      ? 'المحل مقفول دلوقتي، فأي رسالة جديدة بتاخد رد «مش متاح» باسمك.'
-      : 'المحل فاتح دلوقتي، ورد «مش متاح» بيشتغل برة المواعيد بس.';
+    el('f-wait').value = String(s.waitHours == null ? 2 : s.waitHours);
+    el('f-wait-hint').textContent = 'التنبيه ده ليك انت بس. مفيش أي رسالة بتتبعت للزبون من نفسه.';
     el('sheet-profile').classList.add('on');
   }
 
