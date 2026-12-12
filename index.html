@@ -351,7 +351,7 @@ body.in-conv{background:var(--bg)}
 
     <div class="sec-title"><h2>الطلبات</h2><span class="count" id="order-count"></span></div>
     <div class="card" id="order-list"></div>
-    <p class="note">كل سعر ومقاس بيرد بيه البرنامج جاي من منتجات المحل ده، مفيش رد جاهز.</p>
+    <p class="note">كل سعر بيرد بيه البرنامج جاي من أصناف المحل ده، مفيش رد جاهز.</p>
     <a class="btn ghost" href="guide.html">دليل الاستخدام بالصور</a>
   </div>
 
@@ -500,7 +500,7 @@ body.in-conv{background:var(--bg)}
       <p class="note" id="p-note" style="margin:0 0 12px">اكتب الصنف مرة واحدة، والبرنامج يرد بيه على الزباين بسعره وبياناته.</p>
       <div class="card">
         <form id="form-prod">
-          <div class="field"><label>اسم المنتج</label><input id="p-name" placeholder="اسم الصنف" required></div>
+          <div class="field"><label id="p-name-label">اسم المنتج</label><input id="p-name" placeholder="اسم الصنف" required></div>
           <div class="row2">
             <div class="field"><label>السعر (جنيه)</label><input id="p-price" type="number" inputmode="numeric" placeholder="السعر" required></div>
             <div class="field"><label>القسم</label><input id="p-cat" placeholder="القسم (اختياري)"></div>
@@ -514,8 +514,8 @@ body.in-conv{background:var(--bg)}
           <div class="field"><label>متاح للبيع؟</label>
             <select id="p-stock"><option value="1">متاح</option><option value="0">خلص</option></select>
           </div>
-          <button class="btn" type="submit">حفظ المنتج</button>
-          <button class="btn line" type="button" id="btn-del-prod" style="margin-top:8px;display:none">امسح المنتج</button>
+          <button class="btn" type="submit" id="p-save">حفظ المنتج</button>
+          <button class="btn line" type="button" id="btn-del-prod" style="margin-top:8px;display:none">امسح الصنف</button>
         </form>
       </div>
     </div>
@@ -1811,7 +1811,7 @@ body.in-conv{background:var(--bg)}
   function seedReplies(s) {
     var d = s.delivery || {};
     var fee = Number(d.fee) || 0, free = Number(d.freeOver) || 0;
-    var priceTxt = 'السعر زي ما هو مكتوب في المنتج';
+    var priceTxt = 'السعر زي ما هو مكتوب في ' + itemWord(s);
     if (d.accepts && fee) priceTxt += '، والشحن ' + fee + ' جنيه' + (free ? ' وببلاش فوق ' + free + ' جنيه' : '');
     priceTxt += '. تحب أقولك الإجمالي؟';
     var delTxt = 'بنوصل ' + (d.areas || 'لكل المناطق') + (d.time ? '، والتوصيل بياخد ' + d.time : '') + '.';
@@ -1998,7 +1998,7 @@ body.in-conv{background:var(--bg)}
     }
     res.replies.forEach(function (r) {
       if (typeof r === 'string') pushMsg(conv, 'bot', r);
-      else if (r.type === 'image') pushMsg(conv, 'bot', '📷 صورة المنتج');
+      else if (r.type === 'image') pushMsg(conv, 'bot', '📷 صورة ' + itemWord(s));
     });
     return res;
   }
@@ -2494,7 +2494,7 @@ body.in-conv{background:var(--bg)}
       var id = b.getAttribute('data-id');
       var s = store();
       s.products = s.products.filter(function (p) { return p.id !== id; });
-      renderAll(); toast('المنتج اتشال من كتالوج ' + s.name);
+      renderAll(); toast(itemWord(s) + ' اتشال من كتالوج ' + s.name);
     }
 
     if (act === 'resolve-esc') {
@@ -2622,7 +2622,7 @@ body.in-conv{background:var(--bg)}
       delete el('p-image').dataset.src;
       el('p-image-label').textContent = 'اختار صورة';
       el('p-image-prev').style.display = 'none';
-      el('p-title').textContent = 'منتج جديد';
+      el('p-title').textContent = itemWord() + ' جديد';
       el('btn-del-prod').style.display = 'none';
       el('sheet-prod').classList.remove('on');
       renderAll();
@@ -2788,6 +2788,8 @@ body.in-conv{background:var(--bg)}
     el('p-cat').value = p ? (p.category || '') : '';
     renderProdFields(p);
     el('p-note').textContent = 'حقول الصنف دي جاية من نوع المحل: ' + s.type + '.';
+    if (el('p-name-label')) el('p-name-label').textContent = 'اسم ' + itemWord(s);
+    if (el('p-save')) el('p-save').textContent = 'حفظ ' + itemWord(s);
     el('p-stock').value = p && p.inStock === false ? '0' : '1';
     el('p-image').dataset.src = p && p.image ? p.image : '';
     el('p-image-label').textContent = p && p.image ? 'غيّر الصورة' : 'اختار صورة';
