@@ -333,10 +333,10 @@ body.in-conv{background:var(--bg)}
     <div class="sec-title"><h2>رسائل محتاجة تدخلك</h2><span class="count" id="esc-count"></span></div>
     <div class="card" id="esc-list"></div>
 
-    <div class="sec-title"><h2>منتجات المحل</h2><span class="count" id="prod-count"></span></div>
+    <div class="sec-title"><h2 id="prod-title">منتجات المحل</h2><span class="count" id="prod-count"></span></div>
     <div class="card">
       <div id="prod-list"></div>
-      <button class="btn ghost" id="btn-add-prod" style="margin-top:12px">+ ضيف منتج جديد</button>
+      <button class="btn ghost" id="btn-add-prod" style="margin-top:12px">+ ضيف صنف جديد</button>
     </div>
 
     <div class="sec-title"><h2>إجابات المحل</h2><span class="count" id="ans-count"></span></div>
@@ -500,10 +500,10 @@ body.in-conv{background:var(--bg)}
       <p class="note" id="p-note" style="margin:0 0 12px">اكتب الصنف مرة واحدة، والبرنامج يرد بيه على الزباين بسعره وبياناته.</p>
       <div class="card">
         <form id="form-prod">
-          <div class="field"><label>اسم المنتج</label><input id="p-name" placeholder="تيشيرت قطن" required></div>
+          <div class="field"><label>اسم المنتج</label><input id="p-name" placeholder="اسم الصنف" required></div>
           <div class="row2">
-            <div class="field"><label>السعر (جنيه)</label><input id="p-price" type="number" inputmode="numeric" placeholder="450" required></div>
-            <div class="field"><label>القسم</label><input id="p-cat" placeholder="ملابس"></div>
+            <div class="field"><label>السعر (جنيه)</label><input id="p-price" type="number" inputmode="numeric" placeholder="السعر" required></div>
+            <div class="field"><label>القسم</label><input id="p-cat" placeholder="القسم (اختياري)"></div>
           </div>
           <div id="p-fields"></div>
           <div class="field"><label>صورة الصنف من الموبايل</label>
@@ -1741,6 +1741,16 @@ body.in-conv{background:var(--bg)}
     return hh + ':' + (m < 10 ? '0' + m : m) + ' ' + ap;
   }
 
+  /* كلمة الصنف بتتغير حسب نوع المحل */
+  function itemWord(s) {
+    var st = s || store();
+    return ['restaurant', 'cafe', 'sweets', 'supermarket'].indexOf(st.typeKey) !== -1 ? 'صنف' : 'منتج';
+  }
+  function itemWordPlural(s) {
+    var st = s || store();
+    return ['restaurant', 'cafe', 'sweets', 'supermarket'].indexOf(st.typeKey) !== -1 ? 'أصناف' : 'منتجات';
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
@@ -2036,7 +2046,7 @@ body.in-conv{background:var(--bg)}
       return '<div class="store-card' + (isActive ? ' is-active' : '') + '">' +
         '<div class="store-top" data-act="pick-store" data-id="' + s.id + '">' +
         '<div class="thumb" style="font-size:16px;font-weight:700">' + esc(s.name.trim().charAt(0)) + '</div>' +
-        '<div class="info"><b>' + esc(s.name) + '</b><span>' + esc(s.type) + ' • ' + s.products.length + ' منتج • ' + s.conversations.length + ' محادثة</span></div>' +
+        '<div class="info"><b>' + esc(s.name) + '</b><span>' + esc(s.type) + ' • ' + s.products.length + ' ' + itemWord(s) + ' • ' + s.conversations.length + ' محادثة</span></div>' +
         (s.paused ? '<span class="badge">موقوف مؤقتاً</span>' : (isActive ? '<span class="badge ok">شغال دلوقتي</span>' : '<span class="badge">بدّل</span>')) +
         '</div>' +
         '<div class="store-foot"><span>' + s.orders.length + ' طلب' + (openEsc ? ' • ' + openEsc + ' محتاج ردك' : '') + '</span>' +
@@ -2091,7 +2101,9 @@ body.in-conv{background:var(--bg)}
         '<button class="btn small" data-act="open-conv" data-id="' + x.c.id + '">افتح المحادثة</button></div></div>';
     }).join('') : '<div class="empty">مفيش رسائل محتاجة تدخلك دلوقتي</div>';
 
-    el('prod-count').textContent = s.products.length + ' منتج';
+    el('prod-count').textContent = s.products.length + ' ' + itemWord(s);
+    if (el('prod-title')) el('prod-title').textContent = itemWordPlural(s) + ' المحل';
+    if (el('btn-add-prod')) el('btn-add-prod').textContent = '+ ضيف ' + itemWord(s) + ' جديد';
     var pal = ['#e3f2ec', '#fdf0e4', '#e8eefb', '#fbeaf1'];
     el('prod-list').innerHTML = s.products.length ? s.products.map(function (p, pi) {
       var meta = [];
@@ -2106,7 +2118,7 @@ body.in-conv{background:var(--bg)}
         '<div class="info" data-act="edit-prod" data-id="' + p.id + '"><b>' + esc(p.name) + '</b><span>' + esc(meta.join(' • ') || p.category || '') + '</span></div>' +
         '<div class="price">' + E.egp(p.price) + ' ج</div>' +
         '<button class="iconbtn" data-act="edit-prod" data-id="' + p.id + '" title="تعديل">✎</button></div>';
-    }).join('') : '<div class="empty">لسه مفيش منتجات في المحل ده. ضيف أول منتج.</div>';
+    }).join('') : '<div class="empty">لسه مفيش ' + itemWordPlural(s) + ' في المحل ده. ضيف أول ' + itemWord(s) + '.</div>';
 
     var defs = slotDefaults(s);
     var ov = s.answers || {};
@@ -2569,7 +2581,7 @@ body.in-conv{background:var(--bg)}
     if (f.id === 'form-prod') {
       var name = el('p-name').value.trim();
       var price = parseInt(el('p-price').value, 10);
-      if (!name || !price) { toast('اكتب اسم المنتج والسعر'); return; }
+      if (!name || !price) { toast('اكتب اسم ' + itemWord() + ' والسعر'); return; }
       var extra = {};
       var fbox = el('p-fields');
       if (fbox) {
@@ -2770,7 +2782,7 @@ body.in-conv{background:var(--bg)}
     var s = store();
     editingProductId = id || null;
     var p = editingProductId ? s.products.filter(function (x) { return x.id === editingProductId; })[0] : null;
-    el('p-title').textContent = p ? 'تعديل الصنف' : 'منتج جديد';
+    el('p-title').textContent = p ? ('تعديل ' + itemWord(s)) : (itemWord(s) + ' جديد');
     el('p-name').value = p ? p.name : '';
     el('p-price').value = p ? p.price : '';
     el('p-cat').value = p ? (p.category || '') : '';
