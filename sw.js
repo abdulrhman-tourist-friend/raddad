@@ -1,5 +1,5 @@
 /* Sindo — يخلي اللوحة تفتح من غير نت بعد أول زيارة */
-var CACHE = 'sindo-v3';
+var CACHE = 'sindo-v4';
 var ASSETS = [
   './',
   './index.html',
