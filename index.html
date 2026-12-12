@@ -540,14 +540,14 @@ body.in-conv{background:var(--bg)}
           <div class="field"><label>حالة المحل</label>
             <select id="f-paused"><option value="0">شغال</option><option value="1">موقوف مؤقتاً</option></select>
           </div>
-          <div class="field"><label>الرد التلقائي برة المواعيد</label>
+          <div class="field"><label>رد برة المواعيد (مش متاح)</label>
             <select id="f-away"><option value="1">شغال</option><option value="0">مقفول</option></select>
           </div>
           <div class="row2">
             <div class="field"><label>تفتح الساعة (0-24)</label><input id="f-open" type="number" inputmode="numeric" min="0" max="24" placeholder="10"></div>
             <div class="field"><label>تقفل الساعة (0-24)</label><input id="f-close" type="number" inputmode="numeric" min="0" max="24" placeholder="24"></div>
           </div>
-          <div class="field"><label>نص الرد التلقائي</label><textarea id="f-awaytext" rows="3" placeholder="شكراً لرسالتك، إحنا قافلين دلوقتي وهنرد عليك أول ما نفتح."></textarea></div>
+          <div class="field"><label>نص الرد التلقائي</label><textarea id="f-awaytext" rows="3" placeholder="أهلاً بيك، أنا عبد الرحمن. مش متاح دلوقتي وهرد عليك أول ما أفتح إن شاء الله."></textarea></div>
           <p class="note" id="f-away-hint" style="margin:0 0 12px"></p>
           <button class="btn" type="submit">حفظ البيانات</button>
         </form>
@@ -1181,7 +1181,7 @@ body.in-conv{background:var(--bg)}
   function awayText(s) {
     var a = s.away || {};
     if (a.text) return a.text;
-    return 'شكراً لرسالتك. إحنا قافلين دلوقتي، وهنرد عليك أول ما نفتح ' + (s.hours || '') + '. — ' + s.name;
+    return 'أهلاً بيك 🌙 أنا عبد الرحمن، مش متاح دلوقتي وهرد عليك أول ما أفتح إن شاء الله. — ' + s.name;
   }
 
   function awayNow(s) {
@@ -1389,9 +1389,9 @@ body.in-conv{background:var(--bg)}
     var line = s.paused
       ? 'المحل موقوف مؤقتاً، البرنامج مش بيرد على الزباين دلوقتي.'
       : (awayOn
-        ? 'المحل مقفول دلوقتي (' + s.hours + ')، أي رسالة جديدة بتاخد الرد التلقائي.'
+        ? 'المحل مقفول دلوقتي (' + s.hours + ')، أي رسالة جديدة بتاخد رد «مش متاح» وتستناك تفتح.'
         : (s.whatsapp ? 'أوردرات المحل بتوصل على واتساب ' + s.whatsapp : 'مفيش رقم واتساب متسجل للمحل'));
-    if (awayCount) line += ' فيه ' + awayCount + ' محادثة ردّ عليها الرد التلقائي ومحتاجة متابعتك.';
+    if (awayCount) line += ' فيه ' + awayCount + ' محادثة ردّ عليها رد «مش متاح» ومحتاجة متابعتك.';
     el('owner-status').textContent = line;
 
     var escs = [];
@@ -1472,7 +1472,7 @@ body.in-conv{background:var(--bg)}
         ? '<div class="tagrow" style="margin-top:5px">' + c.tags.slice(0, 3).map(function (t) {
             return '<span class="tag mini on">' + esc(t) + '</span>';
           }).join('') + '</div>' : '';
-      var awayChip = c.awayAt ? '<span class="badge">رد تلقائي</span>' : '';
+      var awayChip = c.awayAt ? '<span class="badge">رد «مش متاح»</span>' : '';
       return '<div class="conv" data-act="open-conv" data-id="' + c.id + '">' +
         '<div class="avatar">' + esc((c.name || 'ز').trim().charAt(0)) + '</div>' +
         '<div class="info"><b>' + esc(c.name) + stChip + '</b><span>' + esc(last ? (last.from === 'customer' ? last.text : (last.from === 'owner' ? 'انت: ' : 'الرد: ') + last.text) : 'محادثة جديدة') + '</span>' + tagChips + '</div>' +
@@ -1516,7 +1516,7 @@ body.in-conv{background:var(--bg)}
     el('btn-note').innerHTML = 'ملاحظة داخلية' + (c.note ? '<span>' + esc(c.note) + '</span>' : '');
     el('cv-msgs').innerHTML = c.messages.length ? c.messages.map(function (m) {
       var cls = m.from === 'customer' ? 'cust' : (m.from === 'owner' ? 'owner' : 'bot');
-      var who = m.from === 'owner' ? '<span class="who">انت</span>' : (m.auto ? '<span class="who">رد تلقائي</span>' : '');
+      var who = m.from === 'owner' ? '<span class="who">انت</span>' : (m.auto ? '<span class="who">رد «مش متاح»</span>' : '');
       return '<div class="msg ' + cls + '">' + who + esc(m.text) + '<span class="t">' + esc(m.ts) + '</span></div>';
     }).join('') : '<div class="empty">مفيش رسائل في المحادثة دي لسه</div>';
     var box = el('cv-msgs');
@@ -1572,7 +1572,7 @@ body.in-conv{background:var(--bg)}
     var box = el('msgs');
     box.innerHTML = c.messages.map(function (m) {
       var cls = m.from === 'customer' ? 'cust' : (m.from === 'owner' ? 'owner' : 'bot');
-      var who = m.from === 'owner' ? '<span class="who">صاحب المحل</span>' : (m.auto ? '<span class="who">رد تلقائي</span>' : '');
+      var who = m.from === 'owner' ? '<span class="who">صاحب المحل</span>' : '';
       return '<div class="msg ' + cls + '">' + who + esc(m.text) + '<span class="t">' + esc(m.ts) + '</span></div>';
     }).join('');
     box.scrollTop = box.scrollHeight;
@@ -1989,8 +1989,8 @@ body.in-conv{background:var(--bg)}
     el('f-close').value = aw.close;
     el('f-awaytext').value = aw.text || '';
     el('f-away-hint').textContent = awayNow(s)
-      ? 'المحل مقفول دلوقتي، فأي رسالة جديدة بتاخد الرد التلقائي.'
-      : 'المحل فاتح دلوقتي، والرد التلقائي بيشتغل برة المواعيد بس.';
+      ? 'المحل مقفول دلوقتي، فأي رسالة جديدة بتاخد رد «مش متاح» باسمك.'
+      : 'المحل فاتح دلوقتي، ورد «مش متاح» بيشتغل برة المواعيد بس.';
     el('sheet-profile').classList.add('on');
   }
 
