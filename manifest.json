@@ -1,8 +1,8 @@
 {
   "id": "/raddad/",
-  "name": "سيندو",
-  "short_name": "سيندو",
-  "description": "سيندو بيرد على زباينك بدالك ٢٤ ساعة",
+  "name": "Sindo",
+  "short_name": "Sindo",
+  "description": "Sindo بيرد على زباينك بدالك ٢٤ ساعة",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
