@@ -485,6 +485,10 @@ body.in-conv{background:var(--bg)}
       </div>
       <div class="sec-title" style="margin-top:18px"><h2>أسئلة اتعلمها منك</h2><span class="count" id="learned-count"></span></div>
       <div class="card" id="learned-list"></div>
+      <p class="note">الردود هنا بتتكرر لوحدها لأنها حاجات ثابتة في المحل: سعر، مقاسات، ألوان، خامة، توفر، توصيل ومدته، أقل طلب، مواعيد، مكان، دفع، استبدال.</p>
+      <div class="sec-title" style="margin-top:18px"><h2>ردود ليك انت بس</h2><span class="count" id="oneoff-count"></span></div>
+      <div class="card" id="oneoff-list"></div>
+      <p class="note">أي عرض أو خصم مرة واحدة، أو كلام عن زبون أو أوردر معيّن، أو سؤال صيدلية وحساسية ومكونات، أو شكوى واسترجاع: بيتسجل هنا كملاحظة على المحادثة، ومش بيترد لوحده تاني.</p>
     </div>
   </div>
 
@@ -2237,19 +2241,46 @@ body.in-conv{background:var(--bg)}
     return '';
   }
 
-  /* أول ما صاحب المحل يرد على سؤال محوّل له، الإجابة بتتحفظ وتتستخدم بعد كده */
+  /* الخانات اللي إجابتها تتكرر على كل زبون */
+  var SAFE_LEARN = ['price', 'size', 'color', 'material', 'stock', 'shipping', 'deliveryTime',
+    'minOrder', 'hours', 'pay', 'returnPolicy', 'location'];
+
+  /* كلام يخلي الإجابة تبقى لصاحب المحل بس: عرض مرة واحدة، زبون أو أوردر معيّن، صحة وأدوية، شكاوى وفلوس */
+  var RISKY_LEARN = ['خصم', 'خصومات', 'تخفيض', 'تخفيضات', 'عرض', 'عروض', 'اوفر', 'هديه', 'مجانا', 'ببلاش', 'فري',
+    'اوردر', 'فاتوره', 'طلبك', 'طلبه', 'طلبت', 'حسابك', 'الطلب', 'طلب',
+    'دوا', 'دواء', 'علاج', 'حساسيه', 'مكونات', 'صحه', 'مرض', 'حمل', 'جرعه', 'روشته', 'مضاد', 'حبوب', 'مرهم', 'اثار',
+    'شكوي', 'شكوى', 'استرجاع', 'مرتجع', 'تعويض', 'فلوسي', 'فلوس', 'مشكله', 'مشاكل', 'زفت', 'تعبان', 'غش', 'نصب', 'حرامي'];
+
+  function riskyQuestion(q) {
+    var tk = tokens(q);
+    for (var i = 0; i < tk.length; i++) {
+      var t = tk[i], b = stripAl(t);
+      if (RISKY_LEARN.indexOf(t) !== -1 || RISKY_LEARN.indexOf(b) !== -1) return true;
+    }
+    return false;
+  }
+
+  /* رد صاحب المحل: بيتحفظ كإجابة متكررة بس لو السؤال من نوع بيتكرر، غير كده ملاحظة على المحادثة بس */
   function learnFromOwner(c, text) {
     var s = store();
     var q = (c.handoff && c.handoff.question) || lastCustomerText(c);
     if (!q) return null;
     var info = E.analyze(q, s.products, E.slotsFor(s));
+    if (c.engine) c.engine.pendingEscalation = false;
+    var reusable = !!info.key && SAFE_LEARN.indexOf(info.key) !== -1 && !riskyQuestion(q);
+    if (!reusable) {
+      var line = 'سؤال محتاج ردك: ' + q + '\nردك: ' + text;
+      c.note = c.note ? (c.note + '\n' + line) : line;
+      c.oneOff = c.oneOff || [];
+      c.oneOff.unshift({ id: uid('o'), q: q, a: text, ts: nowTime() });
+      return null;
+    }
     s.learned = s.learned || [];
     var entry = {
-      id: uid('a'), q: q, a: text, key: info.key || null,
+      id: uid('a'), q: q, a: text, key: info.key || null, reusable: true,
       productId: info.productId || null, terms: info.terms || [], ts: nowTime()
     };
     s.learned.unshift(entry);
-    if (c.engine) c.engine.pendingEscalation = false;
     if (info.key && !info.productId) {
       s.answers = s.answers || {};
       s.answers[info.key] = text;
@@ -2268,7 +2299,7 @@ body.in-conv{background:var(--bg)}
     c.escalations.forEach(function (e) { if (e.status === 'open') e.status = 'closed'; });
     renderAll();
     if (learned) toast('اتعلمت الإجابة، وهرد بيها لوحده المرة الجاية');
-    else if (hadHandoff && c.mode === 'bot') toast('الرد اتبعت، والرد الآلي رجع شغال');
+    else if (hadHandoff && c.mode === 'bot') toast('الرد اتبعت. الحالة دي بتفضل ليك انت، مش هترد لوحدها');
   }
 
   function renderConvView() {
@@ -2333,12 +2364,20 @@ body.in-conv{background:var(--bg)}
         '<button class="iconbtn" data-act="edit-answer" data-key="' + t.key + '" title="تعديل">✎</button>' +
         '<button class="iconbtn danger" data-act="del-slot" data-key="' + t.key + '" title="مسح الخانة">✕</button></div>';
     }).join('');
-    var l = s.learned || [];
+    var l = (s.learned || []).filter(function (e) { return e.reusable !== false; });
     el('learned-count').textContent = l.length + ' سؤال';
     el('learned-list').innerHTML = l.length ? l.map(function (e) {
-      return '<div class="qr"><div class="info"><b>' + esc(e.q) + '</b><span>' + esc(e.a) + '</span></div>' +
+      return '<div class="qr"><div class="info"><b>' + esc(e.q) + ' <span class="tag on">بتتكرر</span></b><span>' + esc(e.a) + '</span></div>' +
         '<button class="iconbtn danger" data-act="del-learned" data-id="' + e.id + '" title="مسح">✕</button></div>';
     }).join('') : '<div class="empty">لسه مفيش أسئلة اتعلمتها. أول ما ترد على سؤال محوّل لك، إجابتك بتتحفظ هنا.</div>';
+    var oo = [];
+    (s.conversations || []).forEach(function (c) {
+      (c.oneOff || []).forEach(function (o) { oo.push({ c: c, o: o }); });
+    });
+    if (el('oneoff-count')) el('oneoff-count').textContent = oo.length + ' رد';
+    if (el('oneoff-list')) el('oneoff-list').innerHTML = oo.length ? oo.slice(0, 8).map(function (x) {
+      return '<div class="qr"><div class="info"><b>' + esc(x.o.q) + '</b><span>' + esc(x.o.a) + ' — ' + esc(x.c.name || 'زبون') + ' • ' + esc(x.o.ts) + '</span></div></div>';
+    }).join('') : '<div class="empty">مفيش ردود ليك انت بس لحد دلوقتي.</div>';
   }
 
   function openAnswers() {
