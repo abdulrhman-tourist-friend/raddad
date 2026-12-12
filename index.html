@@ -657,7 +657,7 @@ body.in-conv{background:var(--bg)}
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.ChatEngine = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
   'use strict';
 
   var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -1678,8 +1678,46 @@ body.in-conv{background:var(--bg)}
     return out;
   }
 
+  /* ====== حراسة التعلّم: إيه اللي يتحفظ كإجابة متكررة وإيه اللي يفضل لصاحب المحل ====== */
+  var SAFE_LEARN = ['price', 'size', 'color', 'material', 'stock', 'shipping', 'deliveryTime',
+    'minOrder', 'hours', 'pay', 'returnPolicy', 'location', 'booking'];
+
+  var RISKY_LEARN = ['خصم', 'خصومات', 'تخفيض', 'تخفيضات', 'عرض', 'عروض', 'اوفر', 'هديه', 'مجانا', 'ببلاش', 'فري',
+    'اوردر', 'فاتوره', 'طلبك', 'طلبه', 'طلبت', 'حسابك', 'الطلب', 'طلب',
+    'دوا', 'دواء', 'علاج', 'حساسيه', 'مكونات', 'صحه', 'مرض', 'حمل', 'جرعه', 'روشته', 'مضاد', 'حبوب', 'مرهم', 'اثار',
+    'شكوي', 'شكوى', 'استرجاع', 'مرتجع', 'تعويض', 'فلوسي', 'فلوس', 'مشكله', 'مشاكل', 'زفت', 'تعبان', 'غش', 'نصب', 'حرامي'];
+
+  function riskyQuestion(q) {
+    var tk = tokens(q);
+    for (var i = 0; i < tk.length; i++) {
+      var t = tk[i], b = stripAl(t);
+      if (RISKY_LEARN.indexOf(t) !== -1 || RISKY_LEARN.indexOf(b) !== -1) return true;
+    }
+    return false;
+  }
+
+  /* قرار التعلّم: هل الرد يتحفظ كإجابة متكررة، ولا يفضل رد لصاحب المحل بس */
+  function learnDecision(q, products, slots) {
+    var tk = tokens(q);
+    var intents = detect(tk, slots);
+    var m = findProduct(tk, products || []);
+    var key = topicOf(intents, slots);
+    var risky = riskyQuestion(q);
+    return {
+      reusable: !!key && SAFE_LEARN.indexOf(key) !== -1 && !risky,
+      risky: risky,
+      key: key || null,
+      productId: m ? m.product.id : null,
+      terms: keywords(tk)
+    };
+  }
+
   return {
     normalize: normalize,
+    SAFE_LEARN: SAFE_LEARN,
+    RISKY_LEARN: RISKY_LEARN,
+    riskyQuestion: riskyQuestion,
+    learnDecision: learnDecision,
     tokens: tokens,
     reply: reply,
     newState: newState,
@@ -2241,33 +2279,14 @@ body.in-conv{background:var(--bg)}
     return '';
   }
 
-  /* الخانات اللي إجابتها تتكرر على كل زبون */
-  var SAFE_LEARN = ['price', 'size', 'color', 'material', 'stock', 'shipping', 'deliveryTime',
-    'minOrder', 'hours', 'pay', 'returnPolicy', 'location', 'booking'];
-
-  /* كلام يخلي الإجابة تبقى لصاحب المحل بس: عرض مرة واحدة، زبون أو أوردر معيّن، صحة وأدوية، شكاوى وفلوس */
-  var RISKY_LEARN = ['خصم', 'خصومات', 'تخفيض', 'تخفيضات', 'عرض', 'عروض', 'اوفر', 'هديه', 'مجانا', 'ببلاش', 'فري',
-    'اوردر', 'فاتوره', 'طلبك', 'طلبه', 'طلبت', 'حسابك', 'الطلب', 'طلب',
-    'دوا', 'دواء', 'علاج', 'حساسيه', 'مكونات', 'صحه', 'مرض', 'حمل', 'جرعه', 'روشته', 'مضاد', 'حبوب', 'مرهم', 'اثار',
-    'شكوي', 'شكوى', 'استرجاع', 'مرتجع', 'تعويض', 'فلوسي', 'فلوس', 'مشكله', 'مشاكل', 'زفت', 'تعبان', 'غش', 'نصب', 'حرامي'];
-
-  function riskyQuestion(q) {
-    var tk = E.tokens(q);
-    for (var i = 0; i < tk.length; i++) {
-      var t = tk[i], b = t.replace(/^ال/, '');
-      if (RISKY_LEARN.indexOf(t) !== -1 || RISKY_LEARN.indexOf(b) !== -1) return true;
-    }
-    return false;
-  }
-
   /* رد صاحب المحل: بيتحفظ كإجابة متكررة بس لو السؤال من نوع بيتكرر، غير كده ملاحظة على المحادثة بس */
   function learnFromOwner(c, text) {
     var s = store();
     var q = (c.handoff && c.handoff.question) || lastCustomerText(c);
     if (!q) return null;
-    var info = E.analyze(q, s.products, E.slotsFor(s));
+    var info = E.learnDecision(q, s.products, E.slotsFor(s));
     if (c.engine) c.engine.pendingEscalation = false;
-    var reusable = !!info.key && SAFE_LEARN.indexOf(info.key) !== -1 && !riskyQuestion(q);
+    var reusable = info.reusable;
     if (!reusable) {
       var line = 'سؤال محتاج ردك: ' + q + '\nردك: ' + text;
       c.note = c.note ? (c.note + '\n' + line) : line;
