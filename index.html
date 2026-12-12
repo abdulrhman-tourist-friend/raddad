@@ -1639,7 +1639,10 @@ body.in-conv{background:var(--bg)}
       conv.escalations.push({ id: uid('e'), question: text, reason: 'المحل موقوف مؤقتاً', ts: nowTime(), status: 'open' });
       return { replies: [] };
     }
-    var res = E.reply(text, { products: s.products, shop: shopCtx(s), state: conv.engine });
+    var res = E.reply(text, {
+      products: s.products, shop: shopCtx(s), state: conv.engine,
+      answers: s.answers || {}, learned: s.learned || []
+    });
     conv.engine = res.state;
     if (res.escalate) {
       conv.escalations.push({ id: uid('e'), question: res.escalate.question, reason: res.escalate.reason, ts: nowTime(), status: 'open' });
@@ -2589,4 +2592,4 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 </body>
-    </html>
+                      </html>
