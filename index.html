@@ -1171,7 +1171,7 @@ body.in-conv{background:var(--bg)}
     var shop = ctx.shop || {};
     var state = Object.assign(newState(), ctx.state || {});
     var text = String(rawText || '').trim();
-    var slots = (ctx.slots && ctx.slots.length) ? ctx.slots : TOPICS;
+    var slots = (ctx.slots && ctx.slots.length) ? ctx.slots : ((shop && shop.slots && shop.slots.length) ? shop.slots : TOPICS);
     var tk = tokens(text);
     var intents = detect(tk, slots);
     var out = { replies: [], state: state, escalate: null, order: null };
