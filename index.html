@@ -2252,9 +2252,9 @@ body.in-conv{background:var(--bg)}
     'شكوي', 'شكوى', 'استرجاع', 'مرتجع', 'تعويض', 'فلوسي', 'فلوس', 'مشكله', 'مشاكل', 'زفت', 'تعبان', 'غش', 'نصب', 'حرامي'];
 
   function riskyQuestion(q) {
-    var tk = tokens(q);
+    var tk = E.tokens(q);
     for (var i = 0; i < tk.length; i++) {
-      var t = tk[i], b = stripAl(t);
+      var t = tk[i], b = t.replace(/^ال/, '');
       if (RISKY_LEARN.indexOf(t) !== -1 || RISKY_LEARN.indexOf(b) !== -1) return true;
     }
     return false;
