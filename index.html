@@ -808,10 +808,13 @@ body.in-conv{background:var(--bg)}
   }
 
   /* كلمات السؤال اللي بنطابق بيها الإجابات المتعلمة */
+  var LEARN_STOP = ['من', 'في', 'علي', 'على', 'عن', 'ال', 'و', 'يا', 'هو', 'هي', 'انا', 'انت', 'احنا',
+    'ممكن', 'لو', 'بس', 'طيب', 'يعني', 'عشان', 'علشان', 'دلوقتي', 'كمان', 'او', 'الى', 'إلى'];
+
   function keywords(tk) {
     var out = [];
     tk.forEach(function (t) {
-      if (t.length >= 3 && STOP.indexOf(t) === -1 && out.indexOf(t) === -1) out.push(t);
+      if (t.length >= 2 && LEARN_STOP.indexOf(t) === -1 && out.indexOf(t) === -1) out.push(t);
     });
     return out.slice(0, 8);
   }
@@ -1884,6 +1887,7 @@ body.in-conv{background:var(--bg)}
       productId: info.productId || null, terms: info.terms || [], ts: nowTime()
     };
     s.learned.unshift(entry);
+    if (c.engine) c.engine.pendingEscalation = false;
     if (info.key && !info.productId) {
       s.answers = s.answers || {};
       s.answers[info.key] = text;
@@ -2585,4 +2589,4 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 </body>
-</html>
+    </html>
